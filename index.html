@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<title>备考打卡</title>
+<style>
+:root {
+  --bg:#f8f7f4; --card:#fff; --text:#2c2c2c; --text2:#888;
+  --accent:#e8873a; --green:#5b9a5f; --red:#d46868; --blue:#5b8cb8;
+  --border:#e8e5df; --radius:12px;
+  --font:system-ui,"PingFang SC","Microsoft YaHei",sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+  font-family:var(--font);background:var(--bg);color:var(--text);
+  min-height:100vh;padding:8px 10px 16px;
+  display:flex;justify-content:center;
+  -webkit-tap-highlight-color:transparent;
+}
+.app{max-width:500px;width:100%;display:flex;flex-direction:column;gap:8px}
+
+.card{background:var(--card);border-radius:var(--radius);padding:12px 14px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+
+.header{text-align:center;padding:14px}
+.header .date{font-size:1.1rem;font-weight:800}
+.header .weekday{font-size:.78rem;color:var(--text2);margin-top:2px}
+.phase-badge{display:inline-block;margin-top:5px;padding:3px 10px;border-radius:16px;font-size:.7rem;font-weight:600}
+.phase-badge.p1{background:#fef3e4;color:#c26e1a}
+.phase-badge.p2{background:#fff0e8;color:#d4512a}
+.phase-badge.p3{background:#e8f0fa;color:#3d5f8a}
+.phase-badge.p4{background:#fce8e8;color:#b33a3a}
+.phase-badge.p5{background:#e6f0e6;color:#367a3a}
+
+.stats{display:flex;gap:6px}
+.stat{flex:1;text-align:center;padding:10px 6px}
+.stat .num{font-size:1.3rem;font-weight:800}
+.stat .num.c1{color:var(--accent)}.stat .num.c2{color:var(--green)}.stat .num.c3{color:var(--blue)}
+.stat .lbl{font-size:.68rem;color:var(--text2);margin-top:1px}
+
+.sec-title{font-size:.7rem;color:var(--text2);font-weight:700;letter-spacing:.2px;margin:10px 0 3px;padding-bottom:2px;border-bottom:1px solid var(--border)}
+.sec-title:first-child{margin-top:0}
+
+.task-row{display:flex;align-items:center;gap:8px;padding:9px 2px;border-radius:6px;cursor:pointer}
+.task-row:active{background:#f5f3ee}
+.task-row .cb{width:20px;height:20px;border-radius:5px;border:2px solid #d0cdc5;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:12px;color:transparent;transition:all .15s}
+.task-row.done .cb{background:var(--green);border-color:var(--green);color:#fff}
+.task-row .txt{flex:1;font-size:.82rem;line-height:1.35}
+.task-row.done .txt{text-decoration:line-through;color:#bbb}
+.task-row .tag{font-size:.64rem;color:var(--accent);background:#fef7f0;padding:1px 6px;border-radius:6px;white-space:nowrap}
+
+.notes textarea{width:100%;height:50px;border:1px solid var(--border);border-radius:8px;padding:8px;font-family:var(--font);font-size:.8rem;resize:vertical;outline:none;background:#fafaf8;-webkit-appearance:none}
+.notes textarea:focus{border-color:var(--accent)}
+
+.week-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.wday{padding:5px 1px;border-radius:6px;font-size:.66rem}
+.wday .wl{color:var(--text2);font-size:.6rem}
+.wday .wi{font-size:.85rem}
+.wday .wd{font-size:.66rem;font-weight:700}
+.wday.today{background:#fef7f0}
+.wday.ok{background:#eaf5ea}
+.wday.miss{background:#fef5f5}
+
+.btn-row{display:flex;gap:5px;flex-wrap:wrap}
+.btn{flex:1;min-width:50px;padding:9px 4px;border:none;border-radius:8px;font-size:.74rem;font-weight:600;cursor:pointer;font-family:var(--font);-webkit-appearance:none;text-align:center}
+.btn:active{transform:scale(.97);opacity:.8}
+.btn-card{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.06);color:var(--text)}
+.btn-accent{background:var(--accent);color:#fff}
+.btn-green{background:var(--green);color:#fff}
+.btn-red{color:var(--red);background:var(--card)}
+
+.modal-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.4);z-index:100;display:flex;align-items:flex-end;justify-content:center;padding:12px}
+.modal{background:var(--card);border-radius:16px 16px 0 0;padding:16px;width:100%;max-width:420px;max-height:80vh;overflow-y:auto}
+.modal h3{font-size:.95rem;margin-bottom:10px}
+.modal textarea{width:100%;height:100px;border:1px solid var(--border);border-radius:8px;padding:8px;font-family:monospace;font-size:.7rem;resize:vertical;-webkit-appearance:none}
+.modal .hint{font-size:.72rem;color:var(--text2);margin:6px 0}
+
+.toast-msg{position:fixed;bottom:40px;left:50%;transform:translateX(-50%);background:#333;color:#fff;padding:8px 18px;border-radius:16px;font-size:.78rem;font-weight:600;opacity:0;pointer-events:none;transition:opacity .3s;z-index:200}
+.toast-msg.show{opacity:1}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header card">
+    <div class="date" id="dateDisp"></div>
+    <div class="weekday" id="weekdayDisp"></div>
+    <div class="phase-badge" id="phaseBadge"></div>
+  </div>
+  <div class="stats">
+    <div class="stat card"><div class="num c1" id="streakN">0</div><div class="lbl">🔥 连续打卡</div></div>
+    <div class="stat card"><div class="num c2" id="pctN">0%</div><div class="lbl">✅ 今日完成</div></div>
+    <div class="stat card"><div class="num c3" id="totalN">0</div><div class="lbl">📅 累计天数</div></div>
+  </div>
+  <div class="card"><div id="taskList"></div></div>
+  <div class="card notes"><div style="font-size:.82rem;font-weight:700;margin-bottom:5px">📝 今日笔记</div><textarea id="noteArea" placeholder="记录学习心得..."></textarea></div>
+  <div class="card"><div style="font-size:.82rem;font-weight:700;margin-bottom:6px">📊 本周概览</div><div class="week-grid" id="weekGrid"></div></div>
+  <div class="btn-row">
+    <button class="btn btn-green" onclick="openSync('export')">📤 导出同步码</button>
+    <button class="btn btn-accent" onclick="openSync('import')">📥 导入同步码</button>
+  </div>
+  <div class="btn-row">
+    <button class="btn btn-card" onclick="exportJSON()">💾 备份</button>
+    <button class="btn btn-card" onclick="document.getElementById('fileInput').click()">📂 恢复</button>
+    <button class="btn btn-red" onclick="resetToday()">🔄 重置</button>
+  </div>
+  <input type="file" id="fileInput" accept=".json" style="display:none">
+</div>
+<div class="modal-overlay" id="syncModal" style="display:none" onclick="if(event.target===this)closeSync()"><div class="modal" id="syncContent"></div></div>
+<div class="toast-msg" id="toast"></div>
+
+<script>
+// ========== NATIVE BRIDGE DETECTION ==========
+var isNative = typeof AndroidBridge !== 'undefined' && AndroidBridge !== null;
+
+// ========== DATA STORAGE (Native first, then IndexedDB, then localStorage) ==========
+var appData = null;
+
+function getDefaults(){
+  return {
+    core_tasks:[
+      {id:"speed_calc",text:"速算练习 15min"},{id:"data_1set",text:"资料分析 1组计时练"},
+      {id:"graph_reason",text:"图形推理 1组（5题）"},{id:"analogy",text:"类比推理 1组（5题）"},
+      {id:"chengyu",text:"成语/实词积累 20min"},{id:"shenlun_material",text:"申论素材积累 15min"},
+      {id:"error_review",text:"前一天错题回顾"}
+    ],
+    phases:[
+      {key:"p1",name:"第一阶段：实习过渡期",start:"2026-06-30",end:"2026-07-15"},
+      {key:"p1b",name:"过渡休整期",start:"2026-07-16",end:"2026-07-19"},
+      {key:"p2a",name:"第二阶段①：专项纵深期",start:"2026-07-20",end:"2026-08-03"},
+      {key:"p2b",name:"第二阶段②：套题磨合期",start:"2026-08-04",end:"2026-08-18"},
+      {key:"p2c",name:"第二阶段③：查漏补缺期",start:"2026-08-19",end:"2026-08-30"},
+      {key:"p3",name:"第三阶段：开学巩固期",start:"2026-09-01",end:"2026-10-15"},
+      {key:"p4",name:"第四阶段：国考冲刺期",start:"2026-10-16",end:"2026-11-28"},
+      {key:"p5a",name:"国考后休整",start:"2026-11-29",end:"2026-12-07"},
+      {key:"p5b",name:"第五阶段：陕西省考专项",start:"2026-12-08",end:"2027-01-20"},
+      {key:"p5c",name:"第五阶段：寒假强化",start:"2027-01-21",end:"2027-02-20"},
+      {key:"p5d",name:"第五阶段：考前冲刺",start:"2027-02-21",end:"2027-03-31"}
+    ],
+    phase_tasks:getPT(),checkins:{}
+  };
+}
+function getPT(){return {
+  p1_weekday:[{id:"day_shuliang",text:"数量关系网课 1节",time:"实习空闲",group:"☀️ 白天"},{id:"preview",text:"讲义预习/复习",time:"19:00-19:30",group:"🌙 晚间"},{id:"huasheng_class",text:"资料分析 1节课+笔记",time:"19:30-22:00",group:"🌙 晚间"},{id:"after_class_prac",text:"课后练习+速算",time:"22:00-22:40",group:"🌙 晚间"},{id:"error_sort",text:"错题整理+回顾",time:"22:40-23:00",group:"🌙 晚间"}],
+  p1_weekend:[{id:"morning_2class",text:"听课 2节连上",time:"09:00-11:30"},{id:"afternoon_prac",text:"听课+专题训练",time:"13:30-16:30"},{id:"speed_focus",text:"速算练习（集中练）",time:"16:30-18:00"},{id:"review_night",text:"整理错题+复习",time:"19:30-21:30"}],
+  p1b:[{id:"review_notes",text:"回顾花生十三笔记"},{id:"formula_review",text:"公式默写+速算练习"},{id:"light_prac",text:"轻量练习保持手感"}],
+  p2a:[{id:"morning_read",text:"晨读",time:"08:00-08:30"},{id:"morning_module",text:"上午行测模块训练（3h）",time:"08:30-11:30"},{id:"afternoon_module",text:"下午另一模块/申论（3.5h）",time:"13:30-17:00"},{id:"exercise",text:"运动/散步",time:"17:00-18:00"},{id:"night_prac",text:"晚间练习+错题",time:"19:00-21:00"},{id:"daily_review",text:"当日复盘+明日计划",time:"21:00-22:00"}],
+  p2b_mock:[{id:"mock_exam",text:"行测模考（严格计时）",time:"09:00-11:00",group:"模考日"},{id:"check_answers",text:"对答案+标记错题",time:"11:00-11:30",group:"模考日"},{id:"deep_review",text:"逐题复盘",time:"13:30-17:00",group:"模考日"},{id:"stats_analysis",text:"统计正确率+找薄弱点",time:"17:00-18:00",group:"模考日"},{id:"error_prac",text:"错题整理+弱项刷题",time:"19:00-21:00",group:"模考日"}],
+  p2b_practice:[{id:"targeted_prac",text:"针对性补练（薄弱模块）",time:"上午/下午",group:"补练日"},{id:"shenlun_essay",text:"申论大作文 1篇+对照修改",time:"下午/晚间",group:"补练日"},{id:"shenlun_mini",text:"申论小题练习",time:"穿插",group:"补练日"}],
+  p2c:[{id:"weak_focus",text:"薄弱模块专项补强",time:"上午"},{id:"speed_test",text:"套题提速训练",time:"上午/下午"},{id:"error_cleanup",text:"错题清零+思维导图",time:"下午/晚间"},{id:"daily_review2",text:"当日复盘",time:"21:00-22:00"}],
+  p3:[{id:"daily_mock",text:"行测套题 1套+分析",time:"核心"},{id:"shenlun_combo",text:"申论（小题/大作文交替）",time:"核心"},{id:"weak_patch",text:"薄弱模块针对性刷题"},{id:"common_sense",text:"常识每日积累"}],
+  p4:[{id:"full_mock",text:"全真模考",time:"09:00-11:00"},{id:"deep_analysis",text:"逐题分析+错题本",time:"考后"},{id:"shenlun_full",text:"申论模考/练习",time:"14:00-17:00"},{id:"template_review",text:"模板背诵+素材回顾",time:"晚间"},{id:"light_touch",text:"轻量练习保持手感"}],
+  p5a:[{id:"rest",text:"好好休息调整"},{id:"guokao_review",text:"国考实战复盘"}],
+  p5b:[{id:"shaanxi_real",text:"陕西真题密集刷",time:"上午"},{id:"bdx_choice",text:"不定项选择专项",time:"下午"},{id:"pianzhang",text:"篇章阅读限时训练",time:"下午"},{id:"shaanxi_qing",text:"陕西省情积累",time:"晨读"}],
+  p5c:[{id:"mass_prac",text:"大量刷题+错题清零"},{id:"shenlun_keep",text:"申论保持训练"}],
+  p5d:[{id:"final_mock",text:"全真模拟（行测+申论）",time:"按考试时间"},{id:"final_review",text:"回归基础+错题+公式",time:"晚间"},{id:"mindset",text:"调整作息+保持心态"}]
+}}
+
+// ===== DATA I/O (native-first) =====
+function save(forceSync){
+  var json = JSON.stringify(appData);
+  if (isNative) { try{ AndroidBridge.saveData(json); }catch(e){console.warn(e)} }
+  // browser fallbacks
+  try { localStorage.setItem('gongkao_ls', json); } catch(e) {}
+  try {
+    var r = indexedDB.open('gongkao_idb', 1);
+    r.onupgradeneeded = function(){ r.result.createObjectStore('data'); };
+    r.onsuccess = function(){
+      var t = r.result.transaction('data','readwrite');
+      t.objectStore('data').put(json, 'main');
+    };
+  } catch(e) {}
+  if (forceSync && isNative) AndroidBridge.showToast('✅ 已保存');
+}
+
+function load(){
+  // 1. Native (Android)
+  if (isNative) {
+    try {
+      var native = AndroidBridge.loadData();
+      if (native && native !== 'null') {
+        var d = JSON.parse(native);
+        // Also save to localStorage
+        try { localStorage.setItem('gongkao_ls', native); } catch(e) {}
+        return ensureDefaults(d);
+      }
+    } catch(e) { console.warn('Native load failed', e); }
+  }
+  // 2. IndexedDB
+  try {
+    var r = indexedDB.open('gongkao_idb', 1);
+    r.onsuccess = function(){
+      var t = r.result.transaction('data','readonly');
+      var req = t.objectStore('data').get('main');
+      req.onsuccess = function(){
+        if (req.result) {
+          var d = JSON.parse(req.result);
+          appData = ensureDefaults(d);
+          if (isNative) { try { AndroidBridge.saveData(req.result); } catch(e) {} }
+          render();
+        }
+      };
+    };
+  } catch(e) {}
+  // 3. localStorage
+  try {
+    var ls = localStorage.getItem('gongkao_ls');
+    if (ls) return ensureDefaults(JSON.parse(ls));
+  } catch(e) {}
+  return getDefaults();
+}
+
+function ensureDefaults(d){
+  if (!d.core_tasks) d.core_tasks = getDefaults().core_tasks;
+  if (!d.phases) d.phases = getDefaults().phases;
+  if (!d.phase_tasks) d.phase_tasks = getDefaults().phase_tasks;
+  if (!d.checkins) d.checkins = {};
+  return d;
+}
+
+// Handle native data injection
+function onNativeData(jsonStr) {
+  try {
+    var d = JSON.parse(jsonStr);
+    if (d) { appData = ensureDefaults(d); render(); return; }
+  } catch(e) {}
+  appData = load();
+  render();
+}
+
+// ========== APP LOGIC ==========
+var TODAY = new Date();
+var TODAY_STR = TODAY.getFullYear()+'-'+String(TODAY.getMonth()+1).padStart(2,'0')+'-'+String(TODAY.getDate()).padStart(2,'0');
+
+function getPhase(ds){
+  for (var i=0; i<appData.phases.length; i++){
+    var p = appData.phases[i];
+    if (ds>=p.start && ds<=p.end) return p;
+  }
+  return null;
+}
+function getPhaseTasks(phaseKey, ds){
+  var dw = new Date(ds).getDay();
+  var isWknd = dw===0||dw===6;
+  var tk = phaseKey;
+  if (tk==='p1') tk = isWknd ? 'p1_weekend' : 'p1_weekday';
+  else if (tk==='p2b'){
+    var ph = getPhase(ds); if (!ph) return [];
+    var dayN = Math.floor((new Date(ds)-new Date(ph.start))/86400000)+1;
+    tk = (dayN%2===1) ? 'p2b_mock' : 'p2b_practice';
+  }
+  return appData.phase_tasks[tk] || [];
+}
+function getTodayGroups(ds){
+  var phase = getPhase(ds);
+  var core = appData.core_tasks.map(function(t){ return {id:t.id,text:t.text,group:'⭐ 每日必做',time:''}; });
+  if (!phase) return [['⭐ 每日必做', core]];
+  var pt = getPhaseTasks(phase.key, ds);
+  var groups = {};
+  for (var i=0; i<pt.length; i++){
+    var t = pt[i]; var g = t.group || '📅 时间块任务';
+    if (!groups[g]) groups[g] = [];
+    groups[g].push(t);
+  }
+  var result = [];
+  var keys = Object.keys(groups);
+  for (var k=0; k<keys.length; k++){ result.push([keys[k], groups[keys[k]]]); }
+  result.push(['⭐ 每日必做', core]);
+  return result;
+}
+function getAllIds(ds){
+  var ids = appData.core_tasks.map(function(t){return t.id;});
+  var phase = getPhase(ds);
+  if (phase){
+    var pt = getPhaseTasks(phase.key, ds);
+    for (var i=0; i<pt.length; i++) ids.push(pt[i].id);
+  }
+  return ids;
+}
+function calcStreak(){
+  var cis = appData.checkins; var s=0;
+  var cur = new Date(TODAY);
+  var tdStr = cur.getFullYear()+'-'+String(cur.getMonth()+1).padStart(2,'0')+'-'+String(cur.getDate()).padStart(2,'0');
+  var td = cis[tdStr] || {tasks:{}};
+  var tdDone = Object.values(td.tasks||{}).filter(function(v){return v;}).length;
+  if (tdDone<3) cur.setDate(cur.getDate()-1);
+  for (var i=0; i<400; i++){
+    var ds = cur.getFullYear()+'-'+String(cur.getMonth()+1).padStart(2,'0')+'-'+String(cur.getDate()).padStart(2,'0');
+    var c = cis[ds]; if (!c) break;
+    if (Object.values(c.tasks||{}).filter(function(v){return v;}).length >= 3){
+      s++; cur.setDate(cur.getDate()-1);
+    } else break;
+  }
+  return s;
+}
+function calcTotal(){
+  var total = 0;
+  var keys = Object.keys(appData.checkins);
+  for (var i=0; i<keys.length; i++){
+    var tasks = appData.checkins[keys[i]].tasks || {};
+    if (Object.values(tasks).filter(function(v){return v;}).length >= 3) total++;
+  }
+  return total;
+}
+
+function render(){
+  var ds = TODAY_STR;
+  var wd = ['日','一','二','三','四','五','六'];
+  var phase = getPhase(ds);
+  var ci = appData.checkins[ds] || {tasks:{},notes:''};
+  appData.checkins[ds] = ci;
+
+  document.getElementById('dateDisp').textContent = TODAY.getFullYear()+'年'+(TODAY.getMonth()+1)+'月'+TODAY.getDate()+'日';
+  document.getElementById('weekdayDisp').textContent = '星期'+wd[TODAY.getDay()];
+  var badge = document.getElementById('phaseBadge');
+  if (phase){
+    badge.textContent = phase.name;
+    var cls = phase.key.indexOf('p1')===0?'p1':phase.key.indexOf('p2')===0?'p2':phase.key.indexOf('p3')===0?'p3':phase.key.indexOf('p4')===0?'p4':'p5';
+    badge.className = 'phase-badge '+cls;
+  } else { badge.textContent='备考计划外'; badge.className='phase-badge p1'; }
+
+  document.getElementById('streakN').textContent = calcStreak();
+  document.getElementById('totalN').textContent = calcTotal();
+  var allIds = getAllIds(ds);
+  var done = 0;
+  for (var i=0; i<allIds.length; i++){ if (ci.tasks[allIds[i]]) done++; }
+  document.getElementById('pctN').textContent = allIds.length ? Math.round(done/allIds.length*100)+'%' : '0%';
+
+  var groups = getTodayGroups(ds);
+  var html = '';
+  for (var g=0; g<groups.length; g++){
+    var gname = groups[g][0], tasks = groups[g][1];
+    html += '<div class="sec-title">'+gname+'</div>';
+    for (var t=0; t<tasks.length; t++){
+      var task = tasks[t], isDone = !!ci.tasks[task.id];
+      html += '<div class="task-row'+(isDone?' done':'')+'" onclick="toggle(\''+task.id+'\')"><div class="cb">✓</div><span class="txt">'+task.text+'</span>'+(task.time?'<span class="tag">'+task.time+'</span>':'')+'</div>';
+    }
+  }
+  document.getElementById('taskList').innerHTML = html;
+  document.getElementById('noteArea').value = ci.notes || '';
+
+  // Week
+  var mon = new Date(TODAY); mon.setDate(TODAY.getDate()-(TODAY.getDay()||7)+1);
+  var wh = '';
+  for (var i=0; i<7; i++){
+    var dd = new Date(mon); dd.setDate(mon.getDate()+i);
+    var s = dd.getFullYear()+'-'+String(dd.getMonth()+1).padStart(2,'0')+'-'+String(dd.getDate()).padStart(2,'0');
+    var c = appData.checkins[s] || {}; var dn = 0;
+    var taskVals = c.tasks ? Object.values(c.tasks) : [];
+    for (var j=0; j<taskVals.length; j++){ if (taskVals[j]) dn++; }
+    var icon='⬜',cls='';
+    if (dn>=6){icon='✅';cls='ok'}else if(dn>=3){icon='👍';cls='ok'}else if(dn>0)icon='🔲';else if(s<ds){icon='❌';cls='miss'}
+    if (s===ds) cls+=' today';
+    wh += '<div class="wday'+cls+'"><div class="wl">'+['一','二','三','四','五','六','日'][i]+'</div><div class="wi">'+icon+'</div><div class="wd">'+(dd.getMonth()+1)+'/'+dd.getDate()+'</div></div>';
+  }
+  document.getElementById('weekGrid').innerHTML = wh;
+}
+
+function toggle(tid){
+  var ci = appData.checkins[TODAY_STR] || {tasks:{},notes:''};
+  ci.tasks[tid] = !ci.tasks[tid];
+  appData.checkins[TODAY_STR] = ci;
+  save(true); render();
+  var allIds = getAllIds(TODAY_STR);
+  var allDone = true;
+  for (var i=0; i<allIds.length; i++){ if (!ci.tasks[allIds[i]]){ allDone=false; break; } }
+  if (allDone) toast('🎉 今日全部完成！');
+}
+
+// ===== SYNC =====
+function encodeSync(){ return btoa(unescape(encodeURIComponent(JSON.stringify(appData)))); }
+function decodeSync(code){ try{ return JSON.parse(decodeURIComponent(escape(atob(code.trim())))); }catch(e){return null} }
+function mergeData(incoming){
+  var merged = {};
+  for (var k in incoming){ merged[k] = incoming[k]; }
+  merged.core_tasks = appData.core_tasks;
+  merged.phases = appData.phases;
+  merged.phase_tasks = appData.phase_tasks;
+  merged.checkins = {};
+  var allDates = {};
+  for (var ds in appData.checkins){ allDates[ds]=1; }
+  for (var ds in incoming.checkins||{}){ allDates[ds]=1; }
+  for (var ds in allDates){
+    var cCur = appData.checkins[ds] || {tasks:{},notes:''};
+    var cInc = (incoming.checkins||{})[ds] || {tasks:{},notes:''};
+    var curDone = 0, incDone = 0;
+    for (var k in cCur.tasks||{}){ if(cCur.tasks[k]) curDone++; }
+    for (var k in cInc.tasks||{}){ if(cInc.tasks[k]) incDone++; }
+    merged.checkins[ds] = incDone>curDone ? cInc : cCur;
+  }
+  appData = merged; save(true); render();
+}
+function openSync(mode){
+  var code = mode==='export' ? encodeSync() : '';
+  var isExport = mode==='export';
+  document.getElementById('syncContent').innerHTML =
+    '<h3>'+(isExport?'📤 导出同步码':'📥 导入同步码')+'</h3>'+
+    (isExport ?
+      '<p class="hint">复制同步码，发送到另一台设备后导入</p><textarea readonly id="syncCode">'+code+'</textarea><div style="margin-top:8px;display:flex;gap:6px"><button class="btn btn-accent" style="flex:1" onclick="copySync()">📋 一键复制</button><button class="btn btn-card" style="flex:1" onclick="closeSync()">关闭</button></div>'
+    : '<p class="hint">粘贴另一台设备生成的同步码</p><textarea id="syncInput" placeholder="在此粘贴同步码..."></textarea><div style="margin-top:8px;display:flex;gap:6px"><button class="btn btn-accent" style="flex:1" onclick="doImport()">🔀 合并导入</button><button class="btn btn-card" style="flex:1" onclick="closeSync()">取消</button></div>');
+  document.getElementById('syncModal').style.display='flex';
+}
+function closeSync(){ document.getElementById('syncModal').style.display='none'; }
+function copySync(){
+  var code = document.getElementById('syncCode').value;
+  if (isNative) { try { AndroidBridge.copyToClipboard(code); return; } catch(e){} }
+  var ta = document.getElementById('syncCode'); ta.select();
+  try { document.execCommand('copy'); } catch(e) {}
+  if (navigator.clipboard) navigator.clipboard.writeText(code).catch(function(){});
+  toast('✅ 已复制！发送给另一台设备');
+}
+function doImport(){
+  var code = document.getElementById('syncInput').value.trim();
+  if (!code){ toast('❌ 请先粘贴同步码'); return; }
+  var data = decodeSync(code); if (!data){ toast('❌ 同步码格式错误'); return; }
+  mergeData(data); closeSync(); toast('✅ 数据已合并！');
+}
+
+// ===== FILE =====
+function exportJSON(){
+  var blob = new Blob([JSON.stringify(appData,null,2)],{type:'application/json'});
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a'); a.href=url; a.download='公考打卡备份_'+TODAY_STR+'.json';
+  a.click(); URL.revokeObjectURL(url); toast('📤 备份文件已下载');
+}
+function importJSON(event){
+  var file = event.target.files[0]; if (!file) return;
+  var reader = new FileReader();
+  reader.onload = function(ev){
+    try { var data = JSON.parse(ev.target.result); mergeData(data); toast('📂 备份已恢复！'); }
+    catch(e){ toast('❌ 文件格式错误'); }
+  };
+  reader.readAsText(file); event.target.value='';
+}
+function resetToday(){
+  if (!confirm('确定重置今日打卡？')) return;
+  appData.checkins[TODAY_STR] = {tasks:{},notes:''};
+  save(true); render(); toast('已重置');
+}
+
+// ===== TOAST =====
+function toast(msg){
+  if (isNative) { try { AndroidBridge.showToast(msg); return; } catch(e){} }
+  var t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show');
+  setTimeout(function(){t.classList.remove('show')},1800);
+}
+
+// ===== INIT =====
+(function init(){
+  appData = load();
+  render();
+  // Notes auto-save
+  var nsTimer;
+  document.getElementById('noteArea').addEventListener('input', function(){
+    clearTimeout(nsTimer);
+    var self = this;
+    nsTimer = setTimeout(function(){
+      if (!appData.checkins[TODAY_STR]) appData.checkins[TODAY_STR] = {tasks:{},notes:''};
+      appData.checkins[TODAY_STR].notes = self.value;
+      save(false);
+    }, 400);
+  });
+  // File input
+  document.getElementById('fileInput').addEventListener('change', importJSON);
+  // Visibility - reload when app returns
+  document.addEventListener('visibilitychange', function(){
+    if (!document.hidden){ appData = load(); render(); }
+  });
+})();
+</script>
+</body>
+</html>
