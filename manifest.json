@@ -1,0 +1,15 @@
+{
+  "name": "公考备考打卡",
+  "short_name": "备考打卡",
+  "description": "2026国考+陕西省考备考每日打卡",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#f8f7f4",
+  "theme_color": "#e8873a",
+  "orientation": "portrait-primary",
+  "icons": [{
+    "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%23e8873a'/><text x='50' y='68' font-size='55' text-anchor='middle' fill='white'>📋</text></svg>",
+    "sizes": "100x100",
+    "type": "image/svg+xml"
+  }]
+}
